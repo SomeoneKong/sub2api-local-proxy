@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在 macOS 上安装为当前用户的 launchd 代理（登录后自动启动、退出后自动拉起）；
 # 程序、配置、目录缓存与日志都在 ~/.sub2api-local-proxy/。重复执行即升级（配置不动）。
-# 新程序先暂存并用它校验配置、plist 先过 plutil 检查，都通过了才停旧代理、替换、启动。
+# 新程序先暂存并用它校验配置、plist 先过 plutil 检查，都通过了才替换文件、停旧代理、启动。
 #
 # 用法：
 #   ./install-macos.sh --upstream http://sub2api.example.com:8080 [--binary 程序路径]
@@ -74,6 +74,7 @@ cat >"$new_plist" <<EOF
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardErrorPath</key><string>$(xml "$data/launchd.err")</string>
 </dict>
 </plist>
@@ -84,14 +85,25 @@ if ! plutil -lint "$new_plist" >/dev/null; then
   exit 1
 fi
 
-launchctl bootout "$domain/$label" 2>/dev/null || true
+# 改名替换不影响正在运行的旧实例，先换好文件，停旧到启动之间就只剩 launchctl。
 mv -f "$staged" "$data/bin/$name"
 mv -f "$new_plist" "$plist"
+# 停旧之后被 Ctrl+C 或 ssh 断线打断会留下没加载的代理，启动之前忽略这些信号。
+trap '' INT TERM HUP
+launchctl bootout "$domain/$label" 2>/dev/null || true
+# bootout 可能在旧实例退出前就返回，此时 bootstrap 会失败；等它从 launchd 里消失再继续
+# （launchd 默认 20 秒后强杀不退出的进程，最多等 30 秒）。
+for _ in $(seq 1 150); do
+  launchctl print "$domain/$label" >/dev/null 2>&1 || break
+  sleep 0.2
+done
 launchctl bootstrap "$domain" "$plist"
+trap - INT TERM HUP
 
 # 程序启动后若立刻退出（比如端口被占），launchd 不会显示 running。
 sleep 2
-if ! launchctl print "$domain/$label" | grep -q "state = running"; then
+state=$(launchctl print "$domain/$label" 2>/dev/null || true)
+if ! grep -q "state = running" <<<"$state"; then
   tail -n 10 "$data/proxy.log" "$data/launchd.err" 2>/dev/null >&2 || true
   echo "代理没有起来，见上面的日志" >&2
   exit 1

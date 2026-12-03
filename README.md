@@ -30,8 +30,8 @@ codex 的 `base_url` 与 `model_catalog_url` 指向它。请求原样转发给�
 只要程序本身也可以 `go install github.com/SomeoneKong/sub2api-local-proxy@latest`，再手动写配置、设开机启动。
 
 所有平台的程序、配置、目录缓存都在 `~/.sub2api-local-proxy/`（`bin/`、`config.json`、`cache/`）。
-安装脚本重复执行即升级：换程序、重启，配置不动。新程序先暂存并用它校验配置，通过了才停旧实例、替换、
-启动，校验不过时正在运行的实例不受影响；启动后检查进程确实在运行，没起来就报错并打印日志。
+安装脚本重复执行即升级：换程序、重启，配置不动。新程序先暂存并用它校验配置，通过了才替换文件并
+重启，校验不过时正在运行的实例不受影响；启动后检查进程确实在运行，没起来就报错并打印日志。
 重启会断开正在转发的请求（流式响应中途中断、等响应头的请求失败），客户端按各自的重试处理；改配置不需要重启。
 
 | 平台 | 安装 | 开机/登录启动 | 日志 |
@@ -41,7 +41,7 @@ codex 的 `base_url` 与 `model_catalog_url` 指向它。请求原样转发给�
 | macOS | `./install-macos.sh --upstream http://sub2api.example.com:8080` | launchd 用户代理，登录后启动、退出后拉起 | `~/.sub2api-local-proxy/proxy.log` |
 
 卸载：`./install-linux.sh --uninstall`、`.\install-windows.ps1 -Uninstall`、`./install-macos.sh --uninstall`，
-都保留 `~/.sub2api-local-proxy/`。Windows 版是无控制台窗口的程序，日志只写文件；macOS 脚本没有在真机上跑过。
+都保留 `~/.sub2api-local-proxy/`。Windows 版是无控制台窗口的程序，日志只写文件。
 
 ### codex 的 profile
 
